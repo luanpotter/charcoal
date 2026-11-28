@@ -2,6 +2,8 @@ import 'package:charcoal_builder/src/model/class_model.dart';
 import 'package:charcoal_builder/src/model/field_type.dart';
 import 'package:charcoal_builder/src/write/code.dart';
 import 'package:charcoal_builder/src/write/json/field_codec.dart';
+import 'package:charcoal_builder/src/write/json/iterable_codec.dart';
+import 'package:charcoal_builder/src/write/json/map_codec.dart';
 
 /// Writes `copy` and `copyWith`, which share only what is a value.
 abstract final class CopyWriter() {
@@ -174,6 +176,16 @@ abstract final class CopyWriter() {
     final element = FieldCodec.of(type.element).typeName;
     final item = '\$e$depth';
     final copied = _copyOf(type.element, item, depth + 1);
+    if (type.isImmutable) {
+      if (type.element.isValue) {
+        return value;
+      }
+      final items = 'for (final $item in $value) $copied';
+      final collection = type.kind == IterableKind.set
+          ? '<$element>{$items}'
+          : '<$element>[$items]';
+      return IterableCodec(type).built(collection);
+    }
     final items = type.element.isValue
         ? '...$value'
         : 'for (final $item in $value) $copied';
@@ -191,6 +203,16 @@ abstract final class CopyWriter() {
         '${FieldCodec.of(type.key).typeName}, '
         '${FieldCodec.of(type.value).typeName}';
     final entry = '\$e$depth';
+    if (type.isImmutable) {
+      if (type.value.isValue) {
+        return value;
+      }
+      final copied = _copyOf(type.value, '$entry.value', depth + 1);
+      return MapCodec(type).built(
+        '<$arguments>{for (final $entry in $value.entries) '
+        '$entry.key: $copied}',
+      );
+    }
     final entries = type.value.isValue
         ? '...$value'
         : 'for (final $entry in $value.entries) '

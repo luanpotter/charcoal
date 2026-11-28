@@ -55,6 +55,32 @@ final json = revised.toJsonString();
 Generate the code with `dart run build_runner build`, which you can add to your build script.
 
 
+## Immutable Collections
+
+Charcoal encourages the creation of immutable data classes, but unfortunately Dart doesn't have immutable collections.
+
+So import `package:charcoal/collections.dart` to get `IList`, `ISet`, and `IMap`. Changes go through `rebuild`, which takes a modification closure and returns a new collection.
+
+These extension types cost nothing over the raw collections, and are serialized exactly the same out of the box.
+
+```dart
+import 'package:charcoal/charcoal.dart';
+import 'package:charcoal/collections.dart';
+
+@immutable
+@Charcoal()
+final class const Shelf({
+  required this.name,
+  this.books = const IList.empty(),
+}) with ShelfCharcoal {
+  final String name;
+  final IList<Book> books;
+}
+
+final mutation = shelf.copyWith(books: shelf.books.rebuild((list) => list.add(book)));
+```
+
+
 ## Benchmarks
 
 The goal of Charcoal is to bring the ergonomics of `dart_mappable` but without the dynamic dispatching. The comparison with the other alternatives is not just speed then, but feature set. That being said, you can see how it compares to all three (`json_serializable`, `dart_mappable`, and `freezed`) using our [benchmarks](https://github.com/luanpotter/charcoal/blob/main/benchmark/README.md).

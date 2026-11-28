@@ -12,11 +12,24 @@ final class MapCodec(this._type) extends FieldCodec {
 
   @override
   String get typeName {
-    return '${_type.ofClass ?? 'Map'}<${_key.typeName}, ${_value.typeName}>';
+    final name = _type.isImmutable ? 'IMap' : _type.ofClass ?? 'Map';
+    return '$name<${_key.typeName}, ${_value.typeName}>';
   }
 
+  /// An `IMap` holds a map that could be written, so `toMap` never hands it on.
   @override
-  bool get isPassthrough => _isStringKey(_type.key) && _value.isPassthrough;
+  bool get isPassthrough {
+    return !_type.isImmutable &&
+        _isStringKey(_type.key) &&
+        _value.isPassthrough;
+  }
+
+  /// Builds the declared collection out of a new [collection].
+  String built(String collection) {
+    return _type.isImmutable
+        ? '($collection as $typeName)'
+        : Iteration.built(_type.ofClass, collection);
+  }
 
   @override
   String convert(String value, int depth) {
@@ -29,8 +42,7 @@ final class MapCodec(this._type) extends FieldCodec {
   @override
   String decode(String value, int depth) {
     final item = '\$e$depth';
-    return Iteration.built(
-      _type.ofClass,
+    return built(
       '{for (final $item in ($value as Map<String, Object?>).entries) '
       '${_keyFromString(_type.key, '$item.key')}: '
       '${_value.decode('$item.value', depth + 1)}}',
@@ -53,7 +65,7 @@ final class MapCodec(this._type) extends FieldCodec {
       ..writeln('$collection[$key] = $item;')
       ..writeln(r'} while ($r.nextInObject());')
       ..writeln('}')
-      ..writeln('$target = ${Iteration.built(_type.ofClass, collection)};');
+      ..writeln('$target = ${built(collection)};');
   }
 
   @override
