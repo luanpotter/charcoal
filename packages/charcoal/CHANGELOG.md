@@ -1,3 +1,7 @@
+## 0.0.9
+
+ - **FEAT**: Add immutable collections ([#61](https://github.com/luanpotter/charcoal/issues/61)). ([3288109a](https://github.com/luanpotter/charcoal/commit/3288109add82209d4e40400c9b62faa0f1d63359))
+
 ## 0.0.8
 
  - **FEAT**: Include a Decorder object ([#57](https://github.com/luanpotter/charcoal/issues/57)). ([42573dc7](https://github.com/luanpotter/charcoal/commit/42573dc709f246d0eb29cfe24110ada687e38208))
