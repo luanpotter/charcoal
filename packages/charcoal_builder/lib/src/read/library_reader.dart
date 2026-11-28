@@ -15,6 +15,14 @@ final Uri _charcoalLibrary = Uri.parse('package:charcoal/src/charcoal.dart');
 final Uri _adapterLibrary = Uri.parse(
   'package:charcoal/src/charcoal_adapter.dart',
 );
+final Map<String, Uri> _immutableCollections = {
+  for (final (name, file) in const [
+    ('IList', 'i_list'),
+    ('ISet', 'i_set'),
+    ('IMap', 'i_map'),
+  ])
+    name: Uri.parse('package:charcoal/src/collections/$file.dart'),
+};
 
 final class const _Adapter(this.element, this.adapted, this.wire) {
   final ClassElement element;
@@ -574,6 +582,9 @@ final class LibraryReader(this._resolver, this._config) {
     if (_primitiveOf(type) case final PrimitiveFieldType primitive) {
       return primitive.isNumber;
     }
+    if (_immutableCollectionNameOf(type) != null) {
+      return true;
+    }
     final element = type.element;
     if (type is InterfaceType) {
       final provider = _library.typeProvider;
@@ -948,6 +959,7 @@ final class LibraryReader(this._resolver, this._config) {
         _primitiveOf(type) ??
         _enumOf(type, library) ??
         _classOf(type, library) ??
+        _immutableCollectionOf(type, library) ??
         _extensionOf(type, library) ??
         _collectionOf(type, library);
     if (inner != null && type.nullabilitySuffix == NullabilitySuffix.question) {
@@ -961,6 +973,51 @@ final class LibraryReader(this._resolver, this._config) {
     return type is TypeParameterType && _typeParameters.contains(type.element)
         ? TypeParameterFieldType(type.element.name!)
         : null;
+  }
+
+  /// The name of charcoal's `IList`, `ISet` or `IMap`, if it is one.
+  String? _immutableCollectionNameOf(DartType type) {
+    final element = type.element;
+    if (element is! ExtensionTypeElement) {
+      return null;
+    }
+    final name = element.name;
+    final uri = _immutableCollections[name];
+    return uri != null && element.library.uri == uri ? name : null;
+  }
+
+  /// Null unless it is one of charcoal's and every type it holds is supported.
+  FieldType? _immutableCollectionOf(DartType type, LibraryElement library) {
+    final name = _immutableCollectionNameOf(type);
+    if (name == null || type is! InterfaceType) {
+      return null;
+    }
+    if (!_isVisible(type.element, library)) {
+      _addError(
+        'An $name needs package:charcoal/collections.dart imported, '
+        'with no prefix.',
+      );
+      return null;
+    }
+    if (name == 'IMap') {
+      final [keyType, valueType] = type.typeArguments;
+      final key = _mapKeyOf(keyType, library);
+      final value = _fieldTypeOf(valueType, library);
+      return key == null || value == null
+          ? null
+          : MapFieldType(key, value, isImmutable: true);
+    }
+    final element = _fieldTypeOf(type.typeArguments.single, library);
+    if (element == null) {
+      return null;
+    }
+    final isSet = name == 'ISet';
+    return IterableFieldType(
+      element,
+      isSet ? IterableKind.set : IterableKind.list,
+      isSet: isSet,
+      isImmutable: true,
+    );
   }
 
   /// Null unless generated code can name it and its representation.

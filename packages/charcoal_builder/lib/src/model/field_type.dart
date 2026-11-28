@@ -186,6 +186,7 @@ final class const IterableFieldType(
   this.kind, {
   required this.isSet,
   this.ofClass,
+  this.isImmutable = false,
 }) extends FieldType {
   final FieldType element;
   final IterableKind kind;
@@ -193,6 +194,10 @@ final class const IterableFieldType(
   /// Whether it is any kind of set, which compares unordered.
   final bool isSet;
   final String? ofClass;
+
+  /// Whether it is an `IList` or an `ISet`, which a copy can share if what it
+  /// holds compares by value.
+  final bool isImmutable;
 
   @override
   bool get canBeEmpty => true;
@@ -218,10 +223,15 @@ final class const MapFieldType(
   this.key,
   this.value, {
   this.ofClass,
+  this.isImmutable = false,
 }) extends FieldType {
   final FieldType key;
   final FieldType value;
   final String? ofClass;
+
+  /// Whether it is an `IMap`, which a copy can share if its values compare by
+  /// value.
+  final bool isImmutable;
 
   @override
   bool get canBeEmpty => true;

@@ -21,8 +21,23 @@ final class IterableCodec(this._type) extends FieldCodec {
 
   @override
   String get typeName {
-    final name = _type.ofClass ?? _coreName;
+    final immutable = _type.isImmutable ? (_isSet ? 'ISet' : 'IList') : null;
+    final name = immutable ?? _type.ofClass ?? _coreName;
     return '$name<${_element.typeName}>';
+  }
+
+  /// Builds the declared collection out of a new [collection].
+  ///
+  /// An `ISet` takes it as it is, as nothing else holds it, but an `IList`
+  /// makes it unmodifiable.
+  String built(String collection) {
+    if (!_type.isImmutable) {
+      return Iteration.built(_type.ofClass, collection);
+    }
+    final held = _isSet
+        ? collection
+        : 'List<${_element.typeName}>.unmodifiable($collection)';
+    return '($held as $typeName)';
   }
 
   @override
@@ -41,7 +56,7 @@ final class IterableCodec(this._type) extends FieldCodec {
     final loop =
         'for (final $item in $value as List<Object?>) '
         '${_element.decode(item, depth + 1)}';
-    return _isSet ? '{$loop}' : Iteration.built(_type.ofClass, '[$loop]');
+    return built(_isSet ? '{$loop}' : '[$loop]');
   }
 
   @override
@@ -59,7 +74,7 @@ final class IterableCodec(this._type) extends FieldCodec {
       ..writeln('$collection.add($item);')
       ..writeln(r'} while ($r.nextInArray());')
       ..writeln('}')
-      ..writeln('$target = ${Iteration.built(_type.ofClass, collection)};');
+      ..writeln('$target = ${built(collection)};');
   }
 
   @override
